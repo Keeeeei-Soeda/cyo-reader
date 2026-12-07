@@ -1,0 +1,293 @@
+# 支払基金「オンライン又は光ディスク等による請求に係る記録条件仕様（調剤用）」からの転記
+# 出典PDF: https://shinryohoshu.mhlw.go.jp/shinryohoshu/file/spec/R08bt1_4_kiroku_chozai.pdf
+# 版: 令和8年8月版（表紙。令和8年10月1日更新表記あり）
+# ※指示書の「令和8年6月版」リンク先は上記PDF。項目はPDF表から転記し、推測で埋めていない。
+# 対象外: 労災調剤ファイル（RREYnnmm.CYO）
+
+meta:
+  title: オンライン又は光ディスク等による請求に係る記録条件仕様（調剤用）
+  edition: 令和8年8月版
+  updated: 令和8年10月1日
+  source_url: https://shinryohoshu.mhlw.go.jp/shinryohoshu/file/spec/R08bt1_4_kiroku_chozai.pdf
+  file_name: RECEIPTY.CYO
+  encoding: Shift_JIS (JIS X 0201 / JIS X 0208)  # 実装は cp932
+  line_ending: CR+LF
+  eof: "0x1A 1バイト（最終レコードの改行の後）"  # PDF p6 (キ)(ク)
+  format: CSV（カンマ区切り・可変長）  # PDF p7 ウ
+
+# ファイル構成イメージ（PDF p6）
+structure:
+  order:
+    - YK
+    - receipts  # 各レセプト: RE → (HO/KO/SN/JD/MF) → 処方(SH→CZ→IY/TO/CO)* → TK → KI → ST
+    - GO
+  prescription_order:  # PDF p6 (キ)
+    - {id: SH, required: true, multiple: false}
+    - {id: CZ, required: true, multiple: true}
+    - {id: IY, required_any_of: [IY, TO], multiple: true}
+    - {id: TO, required_any_of: [IY, TO], multiple: true}
+    - {id: CO, required: false, multiple: true}
+
+records:
+  YK:
+    name: 薬局情報レコード
+    pdf_pages: [8]
+    fields:
+      - {name: レコード識別情報, mode: 英数, max_bytes: 2, form: 固定, note: '"YK"', pdf_page: 8}
+      - {name: 審査支払機関, mode: 数字, max_bytes: 1, form: 固定, pdf_page: 8}
+      - {name: 都道府県, mode: 数字, max_bytes: 2, form: 固定, pdf_page: 8}
+      - {name: 点数表, mode: 数字, max_bytes: 1, form: 固定, pdf_page: 8}
+      - {name: 薬局コード, mode: 数字, max_bytes: 7, form: 固定, pdf_page: 8}
+      - {name: 薬局連絡先名称, mode: 漢字, max_bytes: 40, form: 可変, pdf_page: 8}
+      - {name: 請求年月, mode: 数字, max_bytes: 6, form: 固定, pdf_page: 8}
+      - {name: マルチボリューム識別情報, mode: 数字, max_bytes: 2, form: 固定, pdf_page: 8}
+      - {name: 電話番号, mode: 英数, max_bytes: 15, form: 可変, pdf_page: 8, optional: true}
+    min_fields: 8
+
+  RE:
+    name: レセプト共通レコード
+    pdf_pages: [9, 10, 11]
+    # 保険医氏名は最大20名・不足分は省略（位置がずれる）。固定部は所在地まで。
+    fixed_fields:
+      - {name: レコード識別情報, mode: 英数, max_bytes: 2, form: 固定, note: '"RE"', pdf_page: 9}
+      - {name: レセプト番号, mode: 数字, max_bytes: 6, form: 可変, pdf_page: 9}
+      - {name: レセプト種別, mode: 数字, max_bytes: 4, form: 固定, pdf_page: 9}
+      - {name: 調剤年月, mode: 数字, max_bytes: 6, form: 固定, pdf_page: 9}
+      - {name: 氏名, mode: 英数または漢字, max_bytes: 40, form: 可変, pdf_page: 9, pii: true}
+      - {name: 男女区分, mode: 数字, max_bytes: 1, form: 固定, pdf_page: 9}
+      - {name: 生年月日, mode: 数字, max_bytes: 8, form: 固定, pdf_page: 9, pii: true}
+      - {name: 給付割合, mode: 数字, max_bytes: 3, form: 可変, pdf_page: 9, optional: true}
+      - {name: レセプト特記事項, mode: 英数, max_bytes: 10, form: 可変, pdf_page: 9, optional: true}
+      - {name: 都道府県, mode: 数字, max_bytes: 2, form: 可変, pdf_page: 9, optional: true}
+      - {name: 点数表, mode: 数字, max_bytes: 1, form: 可変, pdf_page: 9, optional: true}
+      - {name: 医療機関コード, mode: 数字, max_bytes: 7, form: 可変, pdf_page: 9, optional: true}
+      - {name: 名称, mode: 漢字, max_bytes: 40, form: 可変, pdf_page: 9, optional: true}
+      - {name: 所在地, mode: 漢字, max_bytes: 80, form: 可変, pdf_page: 9, optional: true}
+    after_fixed:
+      - {name: 保険医氏名, mode: 英数または漢字, max_bytes: 40, form: 可変, pdf_page: 10, repeat_max: 20, optional: true, pii: true}
+      - {name: 麻薬免許番号, mode: 漢字, max_bytes: 40, form: 可変, pdf_page: 10, optional: true}
+      - {name: 調剤録番号等, mode: 英数, max_bytes: 20, form: 可変, pdf_page: 10, optional: true, pii: true}
+      - {name: 予備, mode: 数字, max_bytes: 1, form: 可変, pdf_page: 10, optional: true}
+      - {name: 検索番号, mode: 数字, max_bytes: 30, form: 可変, pdf_page: 10, optional: true}
+      - {name: 予備2, mode: 数字, max_bytes: 5, form: 可変, pdf_page: 10, optional: true}
+      - {name: 請求情報, mode: 英数または漢字, max_bytes: 40, form: 可変, pdf_page: 10, optional: true}
+      - {name: 一部負担金区分, mode: 数字, max_bytes: 1, form: 可変, pdf_page: 10, optional: true}
+      - {name: カタカナ（氏名）, mode: 漢字, max_bytes: 80, form: 可変, pdf_page: 10, optional: true, pii: true}
+    min_fields: 7  # 識別〜生年月日まで必須想定
+
+  HO:
+    name: 保険者レコード
+    pdf_pages: [12]
+    fields:
+      - {name: レコード識別情報, mode: 英数, max_bytes: 2, form: 固定, note: '"HO"', pdf_page: 12}
+      - {name: 保険者番号, mode: 英数, max_bytes: 8, form: 固定, pdf_page: 12, pii: true}
+      - {name: 記号, mode: 英数または漢字, max_bytes: 38, form: 可変, pdf_page: 12, optional: true, pii: true}
+      - {name: 番号, mode: 英数または漢字, max_bytes: 38, form: 可変, pdf_page: 12, optional: true, pii: true}
+      - {name: 処方箋受付回数, mode: 数字, max_bytes: 2, form: 可変, pdf_page: 12}
+      - {name: 合計点数, mode: 数字, max_bytes: 8, form: 可変, pdf_page: 12}
+      - {name: 予備, mode: 数字, max_bytes: 5, form: 可変, pdf_page: 12, optional: true}
+      - {name: 職務上の事由, mode: 数字, max_bytes: 1, form: 可変, pdf_page: 12, optional: true}
+      - {name: 証明書番号, mode: 数字, max_bytes: 3, form: 可変, pdf_page: 12, optional: true}
+      - {name: 一部負担金, mode: 数字, max_bytes: 8, form: 可変, pdf_page: 12, optional: true}
+      - {name: 予備2, mode: 数字, max_bytes: 1, form: 可変, pdf_page: 12, optional: true}
+      - {name: 減免区分, mode: 数字, max_bytes: 1, form: 可変, pdf_page: 12, optional: true}
+      - {name: 減額割合, mode: 数字, max_bytes: 3, form: 可変, pdf_page: 12, optional: true}
+      - {name: 減額金額, mode: 数字, max_bytes: 6, form: 可変, pdf_page: 12, optional: true}
+    min_fields: 6
+
+  KO:
+    name: 公費レコード
+    pdf_pages: [13]
+    fields:
+      - {name: レコード識別情報, mode: 英数, max_bytes: 2, form: 固定, note: '"KO"', pdf_page: 13}
+      - {name: 負担者番号, mode: 英数, max_bytes: 8, form: 固定, pdf_page: 13, pii: true}
+      - {name: 受給者番号, mode: 数字, max_bytes: 7, form: 可変, pdf_page: 13, optional: true, pii: true}
+      - {name: 任意給付区分, mode: 数字, max_bytes: 1, form: 可変, pdf_page: 13, optional: true}
+      - {name: 処方箋受付回数, mode: 数字, max_bytes: 2, form: 可変, pdf_page: 13}
+      - {name: 合計点数, mode: 数字, max_bytes: 8, form: 可変, pdf_page: 13}
+      # 以降の公費点数・負担額等はPDF p13続き。可変省略あり。
+    min_fields: 2
+
+  SN:
+    name: 資格確認レコード
+    pdf_pages: [14]
+    fields:
+      - {name: レコード識別情報, mode: 英数, max_bytes: 2, form: 固定, note: '"SN"', pdf_page: 14}
+      - {name: 負担者種別, mode: 数字, max_bytes: 1, form: 固定, pdf_page: 14}
+      - {name: 確認区分, mode: 数字, max_bytes: 2, form: 固定, pdf_page: 14}
+    min_fields: 3
+
+  JD:
+    name: 受診日等レコード
+    pdf_pages: [15]
+    fields:
+      - {name: レコード識別情報, mode: 英数, max_bytes: 2, form: 固定, note: '"JD"', pdf_page: 15}
+      - {name: 負担者種別, mode: 数字, max_bytes: 1, form: 固定, pdf_page: 15}
+      # 1日〜31日の情報（各 数字1・可変・省略可） PDF p15
+    min_fields: 2
+    day_fields: {count: 31, mode: 数字, max_bytes: 1, form: 可変, pdf_page: 15}
+
+  MF:
+    name: 窓口負担額レコード
+    pdf_pages: [16]
+    fields:
+      - {name: レコード識別情報, mode: 英数, max_bytes: 2, form: 固定, note: '"MF"', pdf_page: 16}
+      - {name: 窓口負担額区分, mode: 数字, max_bytes: 2, form: 固定, pdf_page: 16}
+    min_fields: 2
+
+  SH:
+    name: 処方基本レコード
+    pdf_pages: [17]
+    fields:
+      - {name: レコード識別情報, mode: 英数, max_bytes: 2, form: 固定, note: '"SH"', pdf_page: 17}
+      - {name: No, mode: 数字, max_bytes: 2, form: 固定, pdf_page: 17}
+      - {name: 剤形コード, mode: 数字, max_bytes: 1, form: 固定, pdf_page: 17}
+      - {name: 用法コード, mode: 数字, max_bytes: 3, form: 可変, pdf_page: 17, optional: true}
+      - {name: 特別指示, mode: 漢字, max_bytes: 80, form: 可変, pdf_page: 17, optional: true}
+      - {name: 単位薬剤料合計, mode: 数字, max_bytes: 7, form: 可変, pdf_page: 17, optional: true}
+      - {name: 第一公費, mode: 数字, max_bytes: 7, form: 可変, pdf_page: 17, optional: true}
+      - {name: 第二公費, mode: 数字, max_bytes: 7, form: 可変, pdf_page: 17, optional: true}
+      - {name: 第三公費, mode: 数字, max_bytes: 7, form: 可変, pdf_page: 17, optional: true}
+      - {name: 第四公費, mode: 数字, max_bytes: 7, form: 可変, pdf_page: 17, optional: true}
+    min_fields: 3
+
+  CZ:
+    name: 調剤情報レコード
+    pdf_pages: [18, 19, 20, 21]
+    # 先頭の分析用必須部。以降は加算・分割等の可変対（PDF p18-21）。余分は raw_extra に保持。
+    fields:
+      - {name: レコード識別情報, mode: 英数, max_bytes: 2, form: 固定, note: '"CZ"', pdf_page: 18}
+      - {name: 医師番号, mode: 数字, max_bytes: 2, form: 可変, pdf_page: 18}
+      - {name: 処方月日, mode: 数字, max_bytes: 8, form: 固定, pdf_page: 18}
+      - {name: 調剤月日, mode: 数字, max_bytes: 8, form: 固定, pdf_page: 18}
+      - {name: 処方箋受付回, mode: 数字, max_bytes: 2, form: 可変, pdf_page: 18}
+      - {name: 調剤数量, mode: 数字, max_bytes: 3, form: 可変, pdf_page: 18}
+      - {name: 負担区分, mode: 英数, max_bytes: 1, form: 固定, pdf_page: 18}
+      - {name: 算定区分, mode: 数字, max_bytes: 1, form: 固定, pdf_page: 18}
+      - {name: 算定先No, mode: 数字, max_bytes: 2, form: 固定, pdf_page: 18}
+      - {name: コード, mode: 数字, max_bytes: 9, form: 可変, pdf_page: 18, optional: true}
+      - {name: 点数, mode: 数字, max_bytes: 4, form: 可変, pdf_page: 18, optional: true}
+      - {name: 分割区分, mode: 数字, max_bytes: 2, form: 可変, pdf_page: 18, optional: true}
+    min_fields: 9
+    allow_extra: true
+
+  IY:
+    name: 医薬品レコード
+    pdf_pages: [22]
+    fields:
+      - {name: レコード識別情報, mode: 英数, max_bytes: 2, form: 固定, note: '"IY"', pdf_page: 22}
+      - {name: 負担区分, mode: 英数, max_bytes: 1, form: 固定, pdf_page: 22}
+      - {name: 医薬品コード, mode: 数字, max_bytes: 9, form: 固定, pdf_page: 22}
+      - {name: 使用量, mode: 数字, max_bytes: 11, form: 可変, pdf_page: 22, optional: true}
+      - {name: 予備, mode: 数字, max_bytes: 7, form: 可変, pdf_page: 22, optional: true}
+      - {name: 予備2, mode: 数字, max_bytes: 1, form: 可変, pdf_page: 22, optional: true}
+      - {name: 混合区分コード, mode: 数字, max_bytes: 1, form: 可変, pdf_page: 22, optional: true}
+      - {name: 混合区分枝, mode: 数字, max_bytes: 1, form: 可変, pdf_page: 22, optional: true}
+      - {name: 配合不適区分, mode: 数字, max_bytes: 1, form: 可変, pdf_page: 22, optional: true}
+      - {name: １回用量, mode: 数字, max_bytes: 11, form: 可変, pdf_page: 22, optional: true}
+    min_fields: 3
+
+  TO:
+    name: 特定器材レコード
+    pdf_pages: [23]
+    fields:
+      - {name: レコード識別情報, mode: 英数, max_bytes: 2, form: 固定, note: '"TO"', pdf_page: 23}
+      - {name: 負担区分, mode: 英数, max_bytes: 1, form: 固定, pdf_page: 23}
+      - {name: 特定器材コード, mode: 数字, max_bytes: 9, form: 固定, pdf_page: 23}
+      - {name: 使用量, mode: 数字, max_bytes: 9, form: 可変, pdf_page: 23}
+      - {name: 単位コード, mode: 数字, max_bytes: 3, form: 可変, pdf_page: 23, optional: true}
+      - {name: 単価, mode: 数字, max_bytes: 11, form: 可変, pdf_page: 23, optional: true}
+      - {name: 予備, mode: 漢字, max_bytes: 40, form: 可変, pdf_page: 23, optional: true}
+    min_fields: 3
+
+  CO:
+    name: コメントレコード
+    pdf_pages: [23]
+    fields:
+      - {name: レコード識別情報, mode: 英数, max_bytes: 2, form: 固定, note: '"CO"', pdf_page: 23}
+      - {name: コメントコード, mode: 数字, max_bytes: 9, form: 固定, pdf_page: 23}
+      - {name: 文字データ, mode: 漢字, max_bytes: 76, form: 可変, pdf_page: 23, optional: true}
+    min_fields: 2
+
+  TK:
+    name: 摘要欄レコード
+    pdf_pages: [23]
+    fields:
+      - {name: レコード識別情報, mode: 英数, max_bytes: 2, form: 固定, note: '"TK"', pdf_page: 23}
+      - {name: コメントコード, mode: 数字, max_bytes: 9, form: 固定, pdf_page: 23}
+      - {name: 文字データ, mode: 漢字, max_bytes: 76, form: 可変, pdf_page: 23, optional: true}
+    min_fields: 2
+
+  KI:
+    name: 基本料・薬学管理料レコード
+    pdf_pages: [24, 25, 26]
+    fields:
+      - {name: レコード識別情報, mode: 英数, max_bytes: 2, form: 固定, note: '"KI"', pdf_page: 24}
+      - {name: 算定日, mode: 数字, max_bytes: 8, form: 固定, pdf_page: 24}
+      - {name: 処方箋受付回, mode: 数字, max_bytes: 2, form: 可変, pdf_page: 24}
+    min_fields: 3
+    allow_extra: true
+
+  ST:
+    name: 分割技術料レコード
+    pdf_pages: [27]
+    fields:
+      - {name: レコード識別情報, mode: 英数, max_bytes: 2, form: 固定, note: '"ST"', pdf_page: 27}
+      - {name: 医師番号, mode: 英数, max_bytes: 59, form: 可変, pdf_page: 27}
+      - {name: 処方月日, mode: 数字, max_bytes: 8, form: 固定, pdf_page: 27}
+      - {name: 調剤月日, mode: 数字, max_bytes: 8, form: 固定, pdf_page: 27}
+      - {name: 処方箋受付回, mode: 数字, max_bytes: 2, form: 可変, pdf_page: 27}
+      - {name: 分割指示回数, mode: 数字, max_bytes: 2, form: 可変, pdf_page: 27}
+    min_fields: 6
+    allow_extra: true
+
+  GO:
+    name: 調剤報酬請求書レコード
+    pdf_pages: [28]
+    fields:
+      - {name: レコード識別情報, mode: 英数, max_bytes: 2, form: 固定, note: '"GO"', pdf_page: 28}
+      - {name: 総件数, mode: 数字, max_bytes: 6, form: 可変, pdf_page: 28, optional: true}
+      - {name: 総合計点数, mode: 数字, max_bytes: 10, form: 可変, pdf_page: 28, optional: true}
+      - {name: マルチボリューム識別情報, mode: 数字, max_bytes: 2, form: 固定, pdf_page: 28}
+    min_fields: 4
+
+# 別表（名前引き用の抜粋。完全表は masters で保持）
+annex:
+  form_codes:  # 別表11 剤形コード PDF p35
+    pdf_page: 35
+    values:
+      "1": 内服
+      "2": 内滴
+      "3": 屯服
+      "4": 注射
+      "5": 外用
+      "6": 浸煎
+      "7": 湯
+      "9": 材料
+  usage_codes:  # 別表12 用法コード PDF p36（表掲載分）
+    pdf_page: 36
+    values:
+      "001": １日３回食前服用
+      "002": １日３回食間服用
+      "003": １日３回食後服用
+      "004": １日１回朝服用
+      "005": １日１回朝食前服用
+      "006": １日１回朝食後服用
+      "007": １日１回昼服用
+      "008": １日１回昼食前服用
+      "009": １日１回昼食後服用
+      "010": １日１回夕服用
+      "011": １日１回夕食前服用
+      "012": １日１回夕食後服用
+      "013": １日１回就寝前服用
+      "014": 授乳時服用
+      "015": １日２回朝昼食前服用
+      "016": １日２回朝昼食後服用
+      "017": １日２回朝夕食前服用
+      "018": １日２回朝夕食後服用
+      "019": １日２回昼夕食前服用
+      "020": １日２回昼夕食後服用
+      "021": １日４回食後寝前服用
+      "022": 毎１時間
+      "023": 毎２時間
+      "024": 毎３時間
