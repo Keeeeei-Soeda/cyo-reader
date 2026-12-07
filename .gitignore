@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+
+# Secrets / local
+.env
+.DS_Store
+
+# 本物のCYO・照合用元データはリポジトリに置かない
+data/private/
+*.CYO
+*.cyo
+!tests/fixtures/*.CYO
+
+# 出力（個人情報混入防止のため原則コミットしない）
+reports/*.json
+reports/*.csv
+!reports/.gitkeep
+
+# 医薬品マスター（手元配置）
+data/masters/

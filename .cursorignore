@@ -1,0 +1,9 @@
+# Cursor が本物の個人情報を読まないようにする
+data/private/
+**/*.CYO
+**/*.cyo
+!tests/fixtures/*.CYO
+.env
+data/masters/
+reports/*.json
+reports/*.csv
