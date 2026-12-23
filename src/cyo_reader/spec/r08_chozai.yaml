@@ -141,7 +141,7 @@ records:
     pdf_pages: [17]
     fields:
       - {name: レコード識別情報, mode: 英数, max_bytes: 2, form: 固定, note: '"SH"', pdf_page: 17}
-      - {name: No, mode: 数字, max_bytes: 2, form: 固定, pdf_page: 17}
+      - {name: "No", mode: 数字, max_bytes: 2, form: 固定, pdf_page: 17}
       - {name: 剤形コード, mode: 数字, max_bytes: 1, form: 固定, pdf_page: 17}
       - {name: 用法コード, mode: 数字, max_bytes: 3, form: 可変, pdf_page: 17, optional: true}
       - {name: 特別指示, mode: 漢字, max_bytes: 80, form: 可変, pdf_page: 17, optional: true}
