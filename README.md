@@ -30,6 +30,23 @@ python3 -m pip install -e ".[dev]"
 pytest
 ```
 
+## 公開画面
+
+https://keeeeei-soeda.github.io/cyo-reader/docs/
+
+ブラウザ内だけで CYO を読み取ります。選んだファイルは外部へ送りません。
+
+## 手元の閲覧画面
+
+手元のパソコンだけで動く画面です。氏名・生年月日（日）・保険者番号は表示しません。
+
+```bash
+python3 scripts/view_cyo.py ~/kutsuki-private/cyo_raw/RECEIPTY.CYO
+```
+
+ブラウザで http://127.0.0.1:8765/ を開きます。ファイルを指定しなければ、画面から CYO を選べます。
+`.env` に秘密値がなければ、初回起動時に自動で作ります。
+
 ## 出力
 
 - JSON: 構造確認用（入れ子）。氏名・生年月日（日）・保険者番号は含めない（anonymized）

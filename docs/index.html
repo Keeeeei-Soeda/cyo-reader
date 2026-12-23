@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CYO 閲覧</title>
+<style>
+  :root {
+    --bg: #f6f3ee;
+    --surface: #fffdfb;
+    --ink: #2c2622;
+    --muted: #6f625a;
+    --line: #e4d9d0;
+    --accent: #c45c26;
+    --accent-soft: #f8e6da;
+    --blue: #2f6f9f;
+    --ok: #1f6e4d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    padding: 16px 24px;
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  h1 { margin: 0; font-size: 20px; }
+  .sub { color: var(--muted); font-size: 12px; }
+  main { padding: 20px 24px 40px; max-width: 1400px; margin: 0 auto; }
+  button, select, input {
+    font: inherit;
+    color: inherit;
+  }
+  .btn {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    border-radius: 8px;
+    padding: 7px 12px;
+    cursor: pointer;
+  }
+  .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .drop {
+    border: 2px dashed var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+    padding: 28px;
+    text-align: center;
+    margin-bottom: 16px;
+  }
+  .drop.compact { padding: 12px; }
+  .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  .error { color: #a33b2b; margin-top: 8px; }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+    margin: 16px 0;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .card .k { color: var(--muted); font-size: 12px; }
+  .card .v { font-size: 22px; font-weight: 700; }
+  .note {
+    background: var(--accent-soft);
+    border-radius: 8px;
+    padding: 8px 12px;
+    margin-bottom: 12px;
+    color: #6a3b22;
+  }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .toolbar input, .toolbar select {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 6px 8px;
+    background: #fff;
+  }
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+  .tabs button.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .layout {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 12px;
+    align-items: start;
+  }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .list { max-height: 72vh; overflow: auto; }
+  .item {
+    width: 100%;
+    text-align: left;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: transparent;
+    padding: 10px 12px;
+    cursor: pointer;
+  }
+  .item:hover { background: #faf6f2; }
+  .item.active { background: var(--accent-soft); }
+  .item .t { font-weight: 700; }
+  .item .m { color: var(--muted); font-size: 12px; }
+  .detail { padding: 16px; max-height: 72vh; overflow: auto; }
+  .meta {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 8px 16px;
+    margin-bottom: 14px;
+  }
+  .meta div span { display: block; color: var(--muted); font-size: 11px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #f3ece6; font-size: 12px; color: var(--muted); position: sticky; top: 0; }
+  .rx {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    margin-bottom: 10px;
+    overflow: hidden;
+  }
+  .rx h3 { margin: 0; padding: 8px 10px; background: #f3ece6; font-size: 14px; }
+  .chip {
+    display: inline-block;
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 12px;
+    background: #eef3f7;
+    color: var(--blue);
+    margin-right: 4px;
+  }
+  .chip.warn { background: var(--accent-soft); color: var(--accent); }
+  .scroll { max-height: 72vh; overflow: auto; }
+  .hidden { display: none; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    .list, .detail { max-height: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>CYO 閲覧</h1>
+    <div class="sub">ファイルはこのブラウザの中だけで読み取り、外部へ送りません。氏名・生年月日（日）・保険者番号は表示しません。</div>
+  </div>
+  <div>
+    <button class="btn" id="csvBtn" disabled>調剤明細CSVを保存</button>
+  </div>
+</header>
+<main>
+  <section class="drop" id="drop">
+    <div>CYOファイルをここにドロップするか、選択してください</div>
+    <div class="sub">RECEIPTY.CYO / .txt どちらも読めます</div>
+    <p>
+      <label class="btn primary">ファイルを選ぶ<input type="file" id="file" hidden></label>
+      <button class="btn" id="sampleBtn" type="button">架空サンプルを見る</button>
+    </p>
+    <div class="error" id="error"></div>
+  </section>
+
+  <section id="app" class="hidden">
+    <div id="fileinfo" class="sub"></div>
+    <div class="cards" id="cards"></div>
+    <div id="notes"></div>
+    <div class="toolbar">
+      <input id="q" type="search" placeholder="処方元・医薬品コード・患者キーで検索" style="min-width: 260px">
+      <select id="clinic"><option value="">すべての処方元</option></select>
+      <select id="month"><option value="">すべての調剤年月</option></select>
+      <input id="day" type="date" title="調剤年月日">
+      <button class="btn" id="reset">条件をクリア</button>
+    </div>
+    <div class="tabs">
+      <button class="btn active" data-tab="receipts">レセプト</button>
+      <button class="btn" data-tab="rows">調剤明細</button>
+    </div>
+
+    <div id="tab-receipts" class="layout">
+      <div class="panel">
+        <div class="list" id="list"></div>
+      </div>
+      <div class="panel detail" id="detail"></div>
+    </div>
+    <div id="tab-rows" class="panel scroll hidden">
+      <table>
+        <thead>
+          <tr>
+            <th>調剤年月日</th><th>処方年月日</th><th>処方元</th><th>患者キー</th>
+            <th>剤形</th><th>用法</th><th>調剤数量</th><th>医薬品コード</th><th>医薬品名</th><th>使用量</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<script src="cyo-parse.js"></script>
+<script>
+const state = { view: null, selected: null, tab: "receipts" };
+const $ = (id) => document.getElementById(id);
+
+function esc(v) {
+  return String(v ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+function shortKey(k) { return k ? k.slice(0, 8) : ""; }
+function num(n) { return Number(n || 0).toLocaleString("ja-JP"); }
+
+async function loadBytes(buffer, name) {
+  $("error").textContent = "";
+  try {
+    show(await parseCyoBytes(buffer, name));
+  } catch (err) {
+    $("error").textContent = err && err.message ? err.message : "読み取れませんでした";
+  }
+}
+
+async function upload(file) {
+  await loadBytes(await file.arrayBuffer(), file.name);
+}
+
+async function loadSample() {
+  const res = await fetch("sample.cyo");
+  if (!res.ok) {
+    $("error").textContent = "サンプルを読み込めませんでした";
+    return;
+  }
+  await loadBytes(await res.arrayBuffer(), "sample.cyo（架空）");
+}
+
+function csvCell(v) {
+  const s = String(v ?? "");
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function downloadCsv() {
+  const view = state.view;
+  if (!view) return;
+  const columns = [
+    ["patient_key", "患者キー"], ["sex", "性別"], ["birth_month", "生年月"], ["claim_month", "調剤年月"],
+    ["rx_date", "処方年月日"], ["disp_date", "調剤年月日"], ["clinic_code", "処方元コード"], ["clinic", "処方元名"],
+    ["rx_no", "処方番号"], ["form_code", "剤形コード"], ["form", "剤形名"], ["usage_code", "用法コード"],
+    ["usage", "用法名"], ["quantity", "調剤数量"], ["drug_code", "医薬品コード"], ["drug", "医薬品名"],
+    ["amount", "使用量"], ["public_expense", "公費の有無"], ["line", "行番号"],
+  ];
+  const lines = [columns.map((c) => c[1]).concat(["元のファイル名"]).map(csvCell).join(",")];
+  for (const row of view.rows) {
+    const values = columns.map(([k]) => k === "public_expense" ? (row[k] ? "1" : "0") : row[k]);
+    values.push(view.source_name);
+    lines.push(values.map(csvCell).join(","));
+  }
+  const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "cyo_dispensing.csv";
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function show(view) {
+  state.view = view;
+  state.selected = view.receipts[0] ? view.receipts[0].index : null;
+  $("app").classList.remove("hidden");
+  $("drop").classList.add("compact");
+  $("csvBtn").disabled = false;
+  const s = view.summary;
+  $("fileinfo").textContent = `${view.source_name}　${view.pharmacy.name || ""}　請求年月 ${view.pharmacy.claim_month || "—"}`;
+  $("cards").innerHTML = [
+    ["レセプト", s.receipts],
+    ["患者", s.patients],
+    ["処方", s.prescriptions],
+    ["医薬品", s.medicines],
+    ["処方元", s.clinics],
+  ].map(([k, v]) => `<div class="card"><div class="k">${k}</div><div class="v">${num(v)}</div></div>`).join("");
+
+  const notes = [];
+  notes.push(`患者キーは調剤録番号等から作成：${num(s.patient_id_from_record)} / ${num(s.receipts)} 件`);
+  if (s.history_receipts) notes.push(`返戻の履歴管理ブロック付きレセプト：${num(s.history_receipts)} 件（本体の処方とは分けて表示）`);
+  if (!s.had_eof) notes.push("末尾の EOF はありません。読み取りは続けています。");
+  if (s.bill_total && String(s.bill_total) !== String(s.receipts)) notes.push(`請求書の総件数は ${esc(s.bill_total)}、レセプトは ${num(s.receipts)} 件です。`);
+  if (s.unknown_records) notes.push(`不明レコード：${num(s.unknown_records)} 件`);
+  if (s.field_count_issues) notes.push(`項目数不足：${num(s.field_count_issues)} 件`);
+  if (s.decode_errors) notes.push(`文字コードエラー：${num(s.decode_errors)} 件`);
+  if (!s.drug_master_loaded) notes.push("医薬品マスター未配置のため、医薬品名は空欄です。コードで確認できます。");
+  $("notes").innerHTML = notes.map((n) => `<div class="note">${n}</div>`).join("");
+
+  $("clinic").innerHTML = `<option value="">すべての処方元</option>` +
+    view.clinics.map((c) => `<option value="${esc(c.name)}">${esc(c.name)}（${num(c.count)}）</option>`).join("");
+  $("month").innerHTML = `<option value="">すべての調剤年月</option>` +
+    view.months.map((m) => `<option value="${esc(m.month)}">${esc(m.month)}（${num(m.count)}）</option>`).join("");
+  render();
+}
+
+function filters() {
+  return {
+    q: $("q").value.trim().toLowerCase(),
+    clinic: $("clinic").value,
+    month: $("month").value,
+    day: $("day").value,
+  };
+}
+
+function receiptMatches(r, f) {
+  if (f.clinic && (r.clinic || r.clinic_code || "（不明）") !== f.clinic) return false;
+  if (f.month && r.claim_month !== f.month) return false;
+  if (f.day && !r.dispense_days.includes(f.day)) return false;
+  if (!f.q) return true;
+  const hay = [r.clinic, r.clinic_code, r.patient_key, r.receipt_no];
+  for (const rx of r.prescriptions) {
+    hay.push(rx.form, rx.usage);
+    for (const d of rx.dispensings) {
+      for (const m of d.medicines) hay.push(m.code, m.name);
+    }
+  }
+  return hay.join(" ").toLowerCase().includes(f.q);
+}
+
+function rowMatches(row, f) {
+  if (f.clinic && (row.clinic || row.clinic_code || "（不明）") !== f.clinic) return false;
+  if (f.month && row.claim_month !== f.month) return false;
+  if (f.day && row.disp_date !== f.day) return false;
+  if (!f.q) return true;
+  return [row.clinic, row.clinic_code, row.patient_key, row.drug_code, row.drug, row.form, row.usage]
+    .join(" ").toLowerCase().includes(f.q);
+}
+
+function render() {
+  const view = state.view;
+  if (!view) return;
+  const f = filters();
+  const receipts = view.receipts.filter((r) => receiptMatches(r, f));
+  if (!receipts.some((r) => r.index === state.selected)) {
+    state.selected = receipts[0] ? receipts[0].index : null;
+  }
+  $("list").innerHTML = receipts.length ? receipts.map((r) => `
+    <button class="item ${r.index === state.selected ? "active" : ""}" data-index="${r.index}">
+      <div class="t">${esc(r.clinic || "処方元なし")}</div>
+      <div class="m">${esc(r.claim_month)}　${esc(r.sex_label)}　${esc(r.birth_month)}生　薬 ${num(r.medicine_count)}</div>
+      <div class="m mono">${esc(shortKey(r.patient_key))}</div>
+    </button>`).join("") : `<div class="item"><div class="m">該当するレセプトはありません</div></div>`;
+  const current = view.receipts.find((r) => r.index === state.selected);
+  $("detail").innerHTML = current ? detailHtml(current) : `<div class="sub">レセプトを選んでください</div>`;
+
+  const rows = view.rows.filter((row) => rowMatches(row, f));
+  const shown = rows.slice(0, 500);
+  $("rows").innerHTML = shown.map((row) => `
+    <tr>
+      <td>${esc(row.disp_date)}</td>
+      <td>${esc(row.rx_date)}</td>
+      <td>${esc(row.clinic)}</td>
+      <td class="mono">${esc(shortKey(row.patient_key))}</td>
+      <td>${esc(row.form || row.form_code)}</td>
+      <td>${esc(row.usage || row.usage_code)}</td>
+      <td>${esc(row.quantity)}</td>
+      <td class="mono">${esc(row.drug_code)}</td>
+      <td>${esc(row.drug || "—")}</td>
+      <td>${esc(row.amount)}</td>
+    </tr>`).join("") + (rows.length > shown.length
+      ? `<tr><td colspan="10" class="sub">先頭 ${num(shown.length)} 件を表示しています。全 ${num(rows.length)} 件は CSV で保存できます。</td></tr>`
+      : "");
+}
+
+function detailHtml(r) {
+  const rxs = r.prescriptions.map((rx) => {
+    const disps = rx.dispensings.map((d) => `
+      <div style="padding: 8px 10px;">
+        <div style="margin-bottom: 6px;">
+          処方 ${esc(d.rx_date || "—")}　調剤 ${esc(d.disp_date || "—")}　調剤数量 ${esc(d.quantity || "—")}
+        </div>
+        <table>
+          <thead><tr><th>医薬品コード</th><th>医薬品名</th><th>使用量</th></tr></thead>
+          <tbody>
+            ${d.medicines.map((m) => `<tr><td class="mono">${esc(m.code)}</td><td>${esc(m.name || "—")}</td><td>${esc(m.amount)}</td></tr>`).join("")}
+            ${d.equipment.map((e) => `<tr><td class="mono">${esc(e.code)}</td><td>特定器材</td><td>${esc(e.amount)}</td></tr>`).join("")}
+          </tbody>
+        </table>
+        ${d.comments.map((c) => `<div class="sub" style="margin-top: 4px;">コメント ${esc(c.code)} ${esc(c.text)}</div>`).join("")}
+      </div>`).join("");
+    return `<div class="rx">
+      <h3>処方 ${esc(rx.no)}　<span class="chip">${esc(rx.form || rx.form_code)}</span><span class="chip">${esc(rx.usage || rx.usage_code || "用法なし")}</span></h3>
+      ${rx.instruction && rx.instruction !== rx.usage ? `<div class="sub" style="padding: 6px 10px 0;">特別指示：${esc(rx.instruction)}</div>` : ""}
+      ${disps}
+    </div>`;
+  }).join("");
+
+  const history = r.history.length
+    ? `<div class="rx"><h3>返戻の履歴管理ブロック</h3><div style="padding: 8px 10px;">${r.history.map((h) => `<span class="chip warn">${esc(h.id)} ${esc(h.name)} ${num(h.count)}</span>`).join("")}</div></div>`
+    : "";
+  const abstracts = r.abstracts.length
+    ? `<div class="rx"><h3>摘要</h3><div style="padding: 8px 10px;">${r.abstracts.map((a) => `<div>${esc(a.code)} ${esc(a.text)}</div>`).join("")}</div></div>`
+    : "";
+
+  return `
+    <div class="meta">
+      <div><span>レセプト番号</span>${esc(r.receipt_no)}</div>
+      <div><span>患者キー</span><span class="mono" style="color: inherit; font-size: 12px;">${esc(shortKey(r.patient_key))}</span></div>
+      <div><span>性別</span>${esc(r.sex_label)}</div>
+      <div><span>生年月</span>${esc(r.birth_month)}</div>
+      <div><span>調剤年月</span>${esc(r.claim_month)}</div>
+      <div><span>処方元</span>${esc(r.clinic)} <span class="mono" style="display:inline">${esc(r.clinic_code)}</span></div>
+      <div><span>処方元所在地</span>${esc(r.clinic_address)}</div>
+      <div><span>調剤日</span>${esc(r.dispense_days.join("、"))}</div>
+      <div><span>公費</span>${r.public_expense ? "あり" : "なし"}</div>
+    </div>
+    ${rxs || '<div class="sub">処方はありません</div>'}
+    ${abstracts}
+    ${history}`;
+}
+
+$("list").addEventListener("click", (e) => {
+  const item = e.target.closest(".item[data-index]");
+  if (!item) return;
+  state.selected = Number(item.dataset.index);
+  render();
+});
+for (const id of ["q", "clinic", "month", "day"]) {
+  $(id).addEventListener("input", render);
+  $(id).addEventListener("change", render);
+}
+$("reset").addEventListener("click", () => {
+  $("q").value = "";
+  $("clinic").value = "";
+  $("month").value = "";
+  $("day").value = "";
+  render();
+});
+document.querySelectorAll(".tabs button").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    state.tab = btn.dataset.tab;
+    document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b === btn));
+    $("tab-receipts").classList.toggle("hidden", state.tab !== "receipts");
+    $("tab-rows").classList.toggle("hidden", state.tab !== "rows");
+  });
+});
+$("file").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (file) upload(file);
+});
+const drop = $("drop");
+drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", (e) => {
+  e.preventDefault();
+  drop.classList.remove("over");
+  const file = e.dataTransfer.files[0];
+  if (file) upload(file);
+});
+$("csvBtn").addEventListener("click", downloadCsv);
+$("sampleBtn").addEventListener("click", loadSample);
+</script>
+</body>
+</html>

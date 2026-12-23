@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from cyo_reader.anonymize import birth_to_yyyymm, make_patient_key, mask_name  # noqa: E402
+from cyo_reader.parser import history_inner_id  # noqa: E402
+from cyo_reader.re_layout import read_re_tail  # noqa: E402
 from cyo_reader.reader import EOF_BYTE, ENCODING, read_cyo_bytes  # noqa: E402
 
 
@@ -34,35 +36,43 @@ def _load_dotenv() -> None:
         os.environ.setdefault(k.strip(), v.strip())
 
 
+def _mask_re(out: list[str]) -> list[str]:
+    name = out[4]
+    sex = out[5]
+    birth = out[6]
+    tail = read_re_tail(out)
+    key = make_patient_key(
+        dispensing_record_or_patient_id=tail.dispensing_id,
+        name=name,
+        birth_yyyymmdd=birth,
+        sex=sex,
+    )
+    out[4] = mask_name(name)
+    out[6] = birth_to_yyyymm(birth)  # 生年月のみ
+    for i in tail.doctor_indexes:
+        if i < len(out) and out[i]:
+            out[i] = mask_name(out[i])
+    if 0 <= tail.dispensing_id_index < len(out):
+        out[tail.dispensing_id_index] = key[:16]
+    if 0 <= tail.kana_index < len(out) and out[tail.kana_index]:
+        out[tail.kana_index] = "***"
+    return out
+
+
 def mask_line_fields(fields: list[str]) -> list[str]:
     if not fields:
         return fields
+    inner = history_inner_id(fields)
+    if inner:
+        payload = list(fields[3:])
+        if inner in ("YK", "RE", "HO", "KO", "SN", "JD", "MF", "SH", "CZ", "IY", "TO", "CO", "TK", "KI", "ST", "GO"):
+            return list(fields[:3]) + mask_line_fields(payload)
+        # 返戻専用レコードは項目定義が未転記のため、識別子以外を伏せる
+        return list(fields[:3]) + [inner] + ["" for _ in payload[1:]]
     rid = fields[0]
     out = list(fields)
     if rid == "RE" and len(out) >= 7:
-        name = out[4]
-        sex = out[5]
-        birth = out[6]
-        # 固定部のあとの規約: [医師名, 調剤録番号等, ...] — 実ファイルでは位置が変動しうる
-        patient_id = ""
-        if len(out) >= 16:
-            # 所在地(index13)の次を医師、その次を調剤録番号と仮定（サンプル検証で見直す）
-            patient_id = out[15] if len(out) > 15 else ""
-        key = make_patient_key(
-            dispensing_record_or_patient_id=patient_id,
-            name=name,
-            birth_yyyymmdd=birth,
-            sex=sex,
-        )
-        out[4] = mask_name(name)
-        out[6] = birth_to_yyyymm(birth)  # 生年月のみ
-        if len(out) > 15:
-            out[15] = key[:16]
-        if len(out) > 14:
-            out[14] = mask_name(out[14])  # 医師名
-        # 末尾がカナなら伏せる
-        if out and all("ァ" <= c <= "ン" or c in "ー　 " for c in out[-1]):
-            out[-1] = "***"
+        return _mask_re(out)
     elif rid == "HO":
         if len(out) > 1:
             out[1] = ""  # 保険者番号
@@ -75,6 +85,9 @@ def mask_line_fields(fields: list[str]) -> list[str]:
             out[1] = ""
         if len(out) > 2:
             out[2] = ""
+    elif rid == "SN":
+        for i in range(3, len(out)):
+            out[i] = ""
     return out
 
 

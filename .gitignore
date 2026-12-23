@@ -27,3 +27,10 @@ reports/*.csv
 
 # 医薬品マスター（手元配置）
 data/masters/
+
+# 拡張子を変えた実CYO
+*RECEIPTY*
+*.CYO*
+*.cyo*
+!tests/fixtures/*.CYO
+!docs/sample.cyo

@@ -13,9 +13,15 @@ from cyo_reader.spec import R08_CHOZAI_YAML
 DEFAULT_YAKUHIN_DIR = Path(__file__).resolve().parents[2] / "data" / "masters"
 
 
+_ANNEX_CACHE: Optional[dict] = None
+
+
 def _annex() -> dict:
-    with R08_CHOZAI_YAML.open(encoding="utf-8") as f:
-        return yaml.safe_load(f).get("annex") or {}
+    global _ANNEX_CACHE
+    if _ANNEX_CACHE is None:
+        with R08_CHOZAI_YAML.open(encoding="utf-8") as f:
+            _ANNEX_CACHE = yaml.safe_load(f).get("annex") or {}
+    return _ANNEX_CACHE
 
 
 def form_name(code: str) -> str:

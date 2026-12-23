@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional
 
 import yaml
 
+from cyo_reader.re_layout import read_re_tail
 from cyo_reader.reader import RawLine, ReadResult, read_cyo_file
 from cyo_reader.spec import R08_CHOZAI_YAML
 
@@ -53,6 +54,7 @@ class Receipt:
     fees: List[ParsedRecord] = field(default_factory=list)  # KI
     splits: List[ParsedRecord] = field(default_factory=list)  # ST
     unknown_records: List[ParsedRecord] = field(default_factory=list)
+    history_records: List[ParsedRecord] = field(default_factory=list)  # 返戻の履歴管理ブロック
 
 
 @dataclass
@@ -84,26 +86,30 @@ def _map_fields(rec_id: str, values: List[str], spec: dict) -> Dict[str, Any]:
     if rec.get("allow_extra") and len(values) > len(field_defs):
         out["_extra"] = values[len(field_defs) :]
     if rec_id == "RE":
-        # 固定部のあとを rest として保持（保険医氏名の省略で位置が動く）
-        n = len(field_defs)
-        rest = values[n:]
-        out["_rest"] = rest
-        # フィクスチャ向け簡易抽出: rest[0]=医師, rest[1]=調剤録番号等 … は fixtures 規約
-        if rest:
-            out["保険医氏名"] = [rest[0]] if rest[0] != "" else []
-        if len(rest) >= 2:
-            out["調剤録番号等"] = rest[1]
-        if rest:
-            out["カタカナ（氏名）"] = rest[-1] if _looks_kana(rest[-1]) else None
+        tail = read_re_tail(values)
+        out["_layout"] = tail.layout
+        out["保険医氏名"] = tail.doctors
+        out["調剤録番号等"] = tail.dispensing_id
+        out["麻薬免許番号"] = tail.narcotic_license
+        out["検索番号"] = tail.search_no
+        out["請求情報"] = tail.claim_info
+        out["一部負担金区分"] = tail.copay_class
+        out["カタカナ（氏名）"] = tail.kana or None
     return out
 
 
-def _looks_kana(s: str) -> bool:
-    if not s:
-        return False
-    return all("ァ" <= ch <= "ヶ" or ch in "ー゛゜　 " or "ァ" <= ch <= "ン" for ch in s) or all(
-        "\uff66" <= ch <= "\uff9d" or ch in "ｰ " for ch in s
-    )
+def history_inner_id(values: List[str]) -> str:
+    """返戻ファイルの履歴管理ブロックなら、内側の識別子を返す。
+
+    先頭が数字1桁で、4項目目が2文字の識別子。
+    """
+    if len(values) < 4:
+        return ""
+    head = values[0].strip()
+    inner = values[3].strip()
+    if len(head) == 1 and head.isdigit() and len(inner) == 2 and inner.isalpha() and inner.isupper():
+        return inner
+    return ""
 
 
 def _check_field_count(rec_id: str, values: List[str], spec: dict, line_no: int, issues: List[Issue]) -> None:
@@ -139,6 +145,18 @@ def parse_read_result(read: ReadResult, *, spec: Optional[dict] = None) -> CyoDo
 
     for line in read.lines:
         rid = line.record_id
+        inner = history_inner_id(line.fields)
+        if inner:
+            bump(f"履歴:{inner}")
+            payload = line.fields[3:]
+            mapped = _map_fields(inner, payload, spec) if inner in KNOWN_IDS else {"_raw": payload}
+            mapped["_history_kind"] = rid
+            pr = ParsedRecord(record_id=inner, line_no=line.line_no, raw=line.fields, fields=mapped)
+            if current is not None:
+                current.history_records.append(pr)
+            else:
+                doc.unknown_top.append(pr)
+            continue
         bump(rid if rid else "?")
         if rid not in KNOWN_IDS:
             pr = ParsedRecord(record_id=rid or "?", line_no=line.line_no, raw=line.fields, fields={"_raw": line.fields}, unknown=True)

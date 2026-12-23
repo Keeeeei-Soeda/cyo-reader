@@ -7,3 +7,10 @@ data/private/
 data/masters/
 reports/*.json
 reports/*.csv
+
+# 拡張子を変えた実CYO
+**/*RECEIPTY*
+**/*.CYO*
+**/*.cyo*
+!tests/fixtures/*.CYO
+!docs/sample.cyo
